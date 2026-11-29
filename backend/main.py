@@ -5,9 +5,7 @@ from pydantic import BaseModel
 from pathlib import Path
 from uuid import uuid4
 from pypdf import PdfReader
-
 from io import BytesIO
-
 
 # Create the FastAPI application.
 app = FastAPI(title="AI PDF Chatbot API")
@@ -34,9 +32,9 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 MAX_FILE_SIZE = 10 * 1024 * 1024
 
 
+# Split text into overlapping chunks.
 def split_text_into_chunks(text, chunk_size=1000, overlap=200):
     chunks = []
-
     step = chunk_size - overlap
 
     for start in range(0, len(text), step):
@@ -46,7 +44,6 @@ def split_text_into_chunks(text, chunk_size=1000, overlap=200):
             chunks.append(chunk)
 
     return chunks
-
 
 
 # Define the structure of incoming chat messages.
@@ -65,21 +62,21 @@ def chat(request: ChatRequest):
     return {"reply": reply}
 
 
-# New endpoint to upload a PDF.
-
+# Endpoint to upload a PDF.
 @app.post("/api/upload")
 async def upload_pdf(file: UploadFile = File(...)):
-    # Get original filename
+
+    # Get original filename.
     original_name = file.filename or ""
 
-    # Accept PDF files only
+    # Accept PDF files only.
     if not original_name.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=400,
             detail="Only PDF files are allowed."
         )
 
-    # Read PDF bytes with a size limit
+    # Read PDF bytes with a size limit.
     content = await file.read(MAX_FILE_SIZE + 1)
 
     if len(content) > MAX_FILE_SIZE:
@@ -88,14 +85,14 @@ async def upload_pdf(file: UploadFile = File(...)):
             detail="PDF must be 10 MB or smaller."
         )
 
-    # Check PDF signature
+    # Check PDF signature.
     if not content.startswith(b"%PDF-"):
         raise HTTPException(
             status_code=400,
             detail="Invalid PDF file."
         )
 
-    # Read PDF pages and extract text
+    # Read PDF pages and extract text.
     try:
         pdf_reader = PdfReader(BytesIO(content))
         extracted_text = ""
@@ -108,34 +105,40 @@ async def upload_pdf(file: UploadFile = File(...)):
 
     except Exception as error:
         print("PDF reading error:", repr(error), flush=True)
+
         raise HTTPException(
             status_code=400,
             detail="Could not read PDF."
-    )
+        )
 
-    # Generate a unique filename
+    # Generate a unique filename.
     stored_name = f"{uuid4().hex}.pdf"
 
-    # Save original PDF
+    # Save original PDF.
     file_path = UPLOAD_DIR / stored_name
     file_path.write_bytes(content)
 
-    # Save extracted text
+    # Save extracted text.
     text_path = UPLOAD_DIR / f"{file_path.stem}.txt"
     text_path.write_text(extracted_text, encoding="utf-8")
 
-    # Return upload result
+    # Split extracted text into chunks.
+    chunks = split_text_into_chunks(extracted_text)
+
+    # Print total number of chunks.
+    print("Total chunks:", len(chunks), flush=True)
+
+    # Return upload result.
     return {
         "message": "PDF uploaded successfully",
         "filename": original_name,
         "file_id": stored_name,
         "size_bytes": len(content),
         "page_count": page_count,
-        "extracted_characters": len(extracted_text)
+        "extracted_characters": len(extracted_text),
+        "chunk_count": len(chunks)
     }
 
-
-    
 
 # Existing root endpoint.
 @app.get("/")
