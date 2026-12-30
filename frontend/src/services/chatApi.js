@@ -1,21 +1,20 @@
-
-export async function sendMessage(message) {
-  // Send the user's message to our FastAPI backend.
+export async function sendMessage(message, fileId, history = []){
   const response = await fetch('http://127.0.0.1:8000/api/chat', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
-      message: message
+      message: message,
+      file_id: fileId,
+      history: history
+      
     })
   })
 
-  // Check whether the request succeeded.
   if (!response.ok) {
-    throw new Error(`HTTP error: ${response.status}`)
+    throw new Error('Failed to send message')
   }
 
-  // Convert the backend's JSON response to JavaScript data.
   return await response.json()
 }

@@ -3,6 +3,8 @@ import { useState, useRef } from 'react'
 import { sendMessage } from './services/chatApi'
 import './App.css'
 import { uploadPdf } from './services/uploadApi'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 
 function App() {
   // Store chat messages
@@ -125,7 +127,14 @@ async function handleFileSelect(event) {
 
     try {
       // Call our backend through chatApi.js
-      const data = await sendMessage(message)
+  const data = await sendMessage(
+  message,
+  selectedFiles[0]?.file_id,
+  messages.slice(-10).map(({ role, text }) => ({
+    role,
+    content: text
+  }))
+)
 
       // Ignore response if New Chat was clicked
       if (currentChatVersion !== chatVersionRef.current) {
@@ -293,7 +302,9 @@ async function handleFileSelect(event) {
                       : 'user-message'
                   }
                 >
+                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
                   {message.text}
+                 </ReactMarkdown>
                 </div>
 
               ))}
